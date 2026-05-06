@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Phiếu Học Tập Tương Tác - Sinh Sản Ở Sinh Vật</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    
+    <!-- Babel for JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background-color: #fef9c3; /* Vàng nhạt */
+            background-image: radial-gradient(#fde047 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 24px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.05);
+        }
+        .color-dark-blue { color: #1e3a8a; }
+        .bg-dark-blue { background-color: #1e3a8a; }
+        .color-dark-pink { color: #db2777; }
+        .bg-dark-pink { background-color: #db2777; }
+        
+        /* Custom scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        /* Animations */
+        @keyframes popIn {
+            0% { transform: scale(0.9); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop { animation: popIn 0.3s ease-out forwards; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // --- ICONS (Inline SVGs) ---
+        const CheckCircleIcon = () => <svg className="w-6 h-6 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>;
+        const XCircleIcon = () => <svg className="w-6 h-6 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>;
+        const StarIcon = () => <svg className="w-8 h-8 text-yellow-400 inline-block" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"></path></svg>;
+
+        // --- COMPONENTS ---
+
+        const QuestionWrapper = ({ number, title, children, isSubmitted, score, maxScore = 1, typeLabel }) => {
+            let borderColor = "border-gray-200";
+            let bgHeader = "bg-blue-50";
+            let statusIcon = null;
+
+            if (isSubmitted) {
+                if (score === maxScore) {
+                    borderColor = "border-green-500 shadow-green-100";
+                    bgHeader = "bg-green-50";
+                    statusIcon = <CheckCircleIcon />;
+                } else {
+                    borderColor = "border-red-400 shadow-red-100";
+                    bgHeader = "bg-red-50";
+                    statusIcon = <XCircleIcon />;
+                }
+            }
+
+            return (
+                <div className={`glass-panel border-2 ${borderColor} shadow-sm overflow-hidden mb-8 transition-colors duration-300`}>
+                    <div className={`${bgHeader} px-6 py-4 border-b ${borderColor} flex justify-between items-center transition-colors duration-300`}>
+                        <div>
+                            <span className="bg-dark-pink text-white text-xs font-bold px-3 py-1 rounded-full uppercase tracking-wider mr-3">
+                                {typeLabel}
+                            </span>
+                            <h3 className="text-lg font-bold color-dark-blue inline">Câu {number}. {title}</h3>
+                        </div>
+                        <div className="flex items-center gap-3">
+                            {isSubmitted && <span className="font-bold text-gray-700">{score} / {maxScore} đ</span>}
+                            {statusIcon}
+                        </div>
+                    </div>
+                    <div className="p-6">
+                        {children}
+                    </div>
+                </div>
+            );
+        };
+
+        // --- MAIN APP ---
+        const App = () => {
+            const [step, setStep] = useState('start'); // start, quiz, result
+            const [student, setStudent] = useState({ name: '', className: '' });
+            
+            // State lưu trữ câu trả lời
+            const [answers, setAnswers] = useState({
+                q1: {}, // { itemId: targetZone }
+                q2: {}, // { leftId: rightId }
+                q3: null, // optionId
+                q4: null,
+                q5: {}, // { statmentId: boolean }
+                q6: {}, 
+                q7: {},
+                q8: null,
+                q9: {},
+                q10: '' // text
+            });
+
+            const [scores, setScores] = useState({});
+            const [totalScore, setTotalScore] = useState(0);
+            const [isSubmitting, setIsSubmitting] = useState(false); // Trạng thái đang nộp bài
+
+            // URL CỦA GOOGLE APPS SCRIPT (Dán URL bạn copy ở Bước 3 vào giữa 2 dấu nháy đơn)
+            const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyFNPXgEmSB5F5tyb7NaRld7zNCRtdsQSEeD9n0LyobPd6J2KkW1uXiC1yc7UBfJtUT/exec';
+
+            // --- DATA CÂU HỎI ---
+            const Q1_ITEMS = ['Nhiệt độ', 'Ánh sáng', 'Hormone', 'Nước', 'Đặc điểm loài'];
+            const Q1_ZONES = [{id: 'env', title: 'Yếu tố môi trường'}, {id: 'in', title: 'Yếu tố bên trong'}];
+            
+            const Q2_LEFT = [{id: 'L1', text: 'Nhiệt độ'}, {id: 'L2', text: 'Ánh sáng'}, {id: 'L3', text: 'Nước – độ ẩm'}, {id: 'L4', text: 'Chất dinh dưỡng'}];
+            const Q2_RIGHT = [{id: 'R1', text: 'A. Thanh long ra hoa khi thắp đèn ban đêm'}, {id: 'R2', text: 'B. Hạt nảy mầm tốt khi đủ ẩm'}, {id: 'R3', text: 'C. Cây ra hoa, kết quả tốt khi đủ chất'}, {id: 'R4', text: 'D. Trứng phát triển tốt ở nhiệt độ thích hợp'}];
+
+            const Q6_ITEMS = ['Hormone thực vật', 'Hormone sinh dục động vật'];
+            const Q6_ZONES = [{id: 'plant', title: 'Điều hòa ra hoa, kết quả'}, {id: 'animal', title: 'Điều hòa hình thành trứng và tinh trùng'}];
+
+            const Q7_LEFT = [{id: 'L1', text: 'Thắp đèn'}, {id: 'L2', text: 'Tưới nước'}, {id: 'L3', text: 'Bón phân'}, {id: 'L4', text: 'Điều chỉnh nhiệt độ'}];
+            const Q7_RIGHT = [{id: 'R1', text: 'A. Ra hoa trái vụ'}, {id: 'R2', text: 'B. Tránh khô héo'}, {id: 'R3', text: 'C. Sinh trưởng tốt'}, {id: 'R4', text: 'D. Sinh sản bình thường'}];
+
+            // --- HANDLERS ---
+            const startQuiz = (e) => {
+                e.preventDefault();
+                if (student.name.trim() && student.className.trim()) {
+                    setStep('quiz');
+                    window.scrollTo(0,0);
+                }
+            };
+
+            const updateAnswer = (qId, value) => {
+                setAnswers(prev => ({ ...prev, [qId]: value }));
+            };
+
+            // Hàm chấm điểm
+            const calculateScores = async () => {
+                if (isSubmitting) return; // Chống click nhiều lần khi đang tải
+
+                let currentScores = {};
+                let total = 0;
+
+                // Q1: Kéo thả
+                const q1Ans = answers.q1;
+                const q1Correct = (q1Ans['Nhiệt độ'] === 'env' && q1Ans['Ánh sáng'] === 'env' && q1Ans['Nước'] === 'env' && q1Ans['Hormone'] === 'in' && q1Ans['Đặc điểm loài'] === 'in');
+                currentScores.q1 = q1Correct ? 1 : 0;
+
+                // Q2: Nối (L1-R4; L2-R1; L3-R2; L4-R3)
+                const q2Ans = answers.q2;
+                const q2Correct = (q2Ans['L1'] === 'R4' && q2Ans['L2'] === 'R1' && q2Ans['L3'] === 'R2' && q2Ans['L4'] === 'R3');
+                currentScores.q2 = q2Correct ? 1 : 0;
+
+                // Q3: Trắc nghiệm (B)
+                currentScores.q3 = answers.q3 === 'B' ? 1 : 0;
+
+                // Q4: Trắc nghiệm (B)
+                currentScores.q4 = answers.q4 === 'B' ? 1 : 0;
+
+                // Q5: Đúng sai (Đ - S - Đ - S)
+                const q5Ans = answers.q5;
+                const q5Correct = (q5Ans[0] === true && q5Ans[1] === false && q5Ans[2] === true && q5Ans[3] === false);
+                currentScores.q5 = q5Correct ? 1 : 0;
+
+                // Q6: Kéo thả
+                const q6Ans = answers.q6;
+                const q6Correct = (q6Ans['Hormone thực vật'] === 'plant' && q6Ans['Hormone sinh dục động vật'] === 'animal');
+                currentScores.q6 = q6Correct ? 1 : 0;
+
+                // Q7: Nối (L1-R1; L2-R2; L3-R3; L4-R4)
+                const q7Ans = answers.q7;
+                const q7Correct = (q7Ans['L1'] === 'R1' && q7Ans['L2'] === 'R2' && q7Ans['L3'] === 'R3' && q7Ans['L4'] === 'R4');
+                currentScores.q7 = q7Correct ? 1 : 0;
+
+                // Q8: Trắc nghiệm (A)
+                currentScores.q8 = answers.q8 === 'A' ? 1 : 0;
+
+                // Q9: Đúng sai (Đ - S - Đ - S)
+                const q9Ans = answers.q9;
+                const q9Correct = (q9Ans[0] === true && q9Ans[1] === false && q9Ans[2] === true && q9Ans[3] === false);
+                currentScores.q9 = q9Correct ? 1 : 0;
+
+                // Q10: Tự luận (Tìm từ khóa)
+                let q10Score = 0;
+                const text = answers.q10.toLowerCase();
+                let matches = 0;
+                if (text.match(/(sáng|nắng|đèn)/)) matches++;
+                if (text.match(/(nước|tưới|ẩm)/)) matches++;
+                if (text.match(/(phân|dinh dưỡng|chất)/)) matches++;
+                if (text.match(/(nhiệt|độ|ấm|mát)/)) matches++;
+                
+                if (matches >= 2) q10Score = 1;
+                else if (matches === 1) q10Score = 0.5;
+                else q10Score = 0;
+                
+                currentScores.q10 = q10Score;
+
+                Object.values(currentScores).forEach(s => total += s);
+                setScores(currentScores);
+                setTotalScore(total);
+
+                // Tính số câu đúng hoàn toàn
+                const fullyCorrectCount = Object.values(currentScores).filter(s => s === 1).length;
+
+                // --- BẮT ĐẦU QUÁ TRÌNH GỬI LÊN GOOGLE SHEET ---
+                if (SCRIPT_URL && SCRIPT_URL !== 'THAY_URL_CUA_BAN_VAO_DAY' && SCRIPT_URL.startsWith('https://script.google.com')) {
+                    setIsSubmitting(true);
+                    try {
+                        // Đổi sang URLSearchParams để Google Apps Script đọc dữ liệu chính xác 100%
+                        const params = new URLSearchParams();
+                        params.append('name', student.name);
+                        params.append('className', student.className);
+                        params.append('correctRatio', fullyCorrectCount + '/10'); 
+                        params.append('score', total);
+
+                        // Gửi dữ liệu
+                        await fetch(SCRIPT_URL, {
+                            method: 'POST',
+                            mode: 'no-cors',
+                            headers: {
+                                'Content-Type': 'application/x-www-form-urlencoded',
+                            },
+                            body: params.toString()
+                        });
+                    } catch (error) {
+                        console.error("Lỗi khi gửi dữ liệu:", error);
+                    } finally {
+                        setIsSubmitting(false);
+                        setStep('result');
+                        window.scrollTo(0,0);
+                    }
+                } else {
+                    // Nếu chưa cài URL thì chỉ chấm điểm bình thường
+                    console.log("Bạn chưa nhập link Google Apps Script hợp lệ.");
+                    setStep('result');
+                    window.scrollTo(0,0);
+                }
+            };
+
+            // --- CÁC COMPONENT CÂU HỎI ĐẶC THÙ ---
+
+            // 1. Component Kéo thả (chạm để chọn)
+            const TapAndDrop = ({ qId, items, zones, maxScore = 1 }) => {
+                const [selectedItem, setSelectedItem] = useState(null);
+                const ans = answers[qId] || {};
+
+                const handleItemClick = (item) => {
+                    if (step === 'result') return;
+                    setSelectedItem(selectedItem === item ? null : item);
+                };
+
+                const handleZoneClick = (zoneId) => {
+                    if (step === 'result') return;
+                    if (selectedItem) {
+                        updateAnswer(qId, { ...ans, [selectedItem]: zoneId });
+                        setSelectedItem(null);
+                    }
+                };
+
+                const handleRemove = (item) => {
+                    if (step === 'result') return;
+                    const newAns = { ...ans };
+                    delete newAns[item];
+                    updateAnswer(qId, newAns);
+                };
+
+                return (
+                    <div>
+                        <div className="mb-4 text-sm text-gray-600 bg-blue-50 p-3 rounded-lg border border-blue-100">
+                            💡 <strong>Hướng dẫn:</strong> Bấm để chọn một thẻ màu vàng bên dưới, sau đó bấm vào ô trống để xếp vào.
+                        </div>
+                        
+                        {/* Khu vực chứa các thẻ chưa phân loại */}
+                        <div className="flex flex-wrap gap-2 mb-6 min-h-[50px] p-4 bg-gray-50 rounded-xl border-2 border-dashed border-gray-300 items-center justify-center">
+                            {items.filter(item => !ans[item]).map(item => (
+                                <button
+                                    key={item}
+                                    onClick={() => handleItemClick(item)}
+                                    className={`px-4 py-2 rounded-lg font-medium transition-all shadow-sm
+                                        ${selectedItem === item 
+                                            ? 'bg-pink-500 text-white ring-4 ring-pink-200 transform scale-105' 
+                                            : 'bg-yellow-200 text-yellow-900 hover:bg-yellow-300 border border-yellow-400'}`}
+                                >
+                                    {item}
+                                </button>
+                            ))}
+                            {items.filter(item => !ans[item]).length === 0 && <span className="text-gray-400 italic">Đã phân loại hết</span>}
+                        </div>
+
+                        {/* Các khu vực thả */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            {zones.map(zone => (
+                                <div 
+                                    key={zone.id}
+                                    onClick={() => handleZoneClick(zone.id)}
+                                    className={`min-h-[120px] p-4 rounded-xl border-2 transition-colors cursor-pointer flex flex-col
+                                        ${selectedItem ? 'border-pink-400 bg-pink-50 ring-2 ring-pink-200 border-dashed' : 'border-blue-200 bg-blue-50/50'}`}
+                                >
+                                    <h4 className="font-bold color-dark-blue text-center mb-3 border-b border-blue-200 pb-2">{zone.title}</h4>
+                                    <div className="flex flex-wrap gap-2 flex-grow items-start content-start">
+                                        {items.filter(item => ans[item] === zone.id).map(item => (
+                                            <div key={item} 
+                                                 onClick={(e) => { e.stopPropagation(); handleRemove(item); }}
+                                                 className="px-3 py-1.5 bg-white border border-gray-300 rounded-md shadow-sm flex items-center gap-2 group hover:border-red-400">
+                                                <span className="text-sm font-medium text-gray-700">{item}</span>
+                                                {step !== 'result' && <span className="text-gray-400 group-hover:text-red-500 text-xs">✕</span>}
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                );
+            };
+
+            // 2. Component Nối (Matching)
+            const Matching = ({ qId, leftItems, rightItems }) => {
+                const [selectedLeft, setSelectedLeft] = useState(null);
+                const ans = answers[qId] || {};
+
+                const handleLeftClick = (id) => {
+                    if (step === 'result') return;
+                    setSelectedLeft(selectedLeft === id ? null : id);
+                };
+
+                const handleRightClick = (id) => {
+                    if (step === 'result') return;
+                    if (selectedLeft) {
+                        updateAnswer(qId, { ...ans, [selectedLeft]: id });
+                        setSelectedLeft(null); // Reset sau khi nối
+                    }
+                };
+
+                const handleUnlink = (leftId, e) => {
+                    e.stopPropagation();
+                    if (step === 'result') return;
+                    const newAns = { ...ans };
+                    delete newAns[leftId];
+                    updateAnswer(qId, newAns);
+                };
+
+                // Helper để tìm số thứ tự cặp nối cho màu sắc đẹp
+                const getPairIndex = (leftId) => {
+                    const keys = Object.keys(ans);
+                    return keys.indexOf(leftId) + 1;
+                };
+                
+                const colors = ['bg-blue-500', 'bg-green-500', 'bg-purple-500', 'bg-orange-500', 'bg-pink-500'];
+
+                return (
+                    <div>
+                        <div className="mb-4 text-sm text-gray-600 bg-blue-50 p-3 rounded-lg border border-blue-100">
+                            💡 <strong>Hướng dẫn:</strong> Bấm chọn 1 ô bên TRÁI, sau đó bấm chọn ô tương ứng bên PHẢI để nối.
+                        </div>
+                        <div className="flex flex-col md:flex-row gap-6">
+                            {/* Cột trái */}
+                            <div className="flex-1 flex flex-col gap-3">
+                                {leftItems.map((item, idx) => {
+                                    const isSelected = selectedLeft === item.id;
+                                    const isPaired = !!ans[item.id];
+                                    const pairIdx = isPaired ? getPairIndex(item.id) : 0;
+                                    const colorClass = isPaired ? colors[pairIdx % colors.length] : '';
+
+                                    return (
+                                        <button 
+                                            key={item.id}
+                                            onClick={() => handleLeftClick(item.id)}
+                                            className={`relative p-4 rounded-xl border-2 text-left font-medium transition-all shadow-sm
+                                                ${isSelected ? 'border-pink-500 bg-pink-50 ring-2 ring-pink-200' : 
+                                                  isPaired ? `border-gray-200 bg-white` : 'border-gray-200 bg-white hover:border-blue-300'}`}
+                                        >
+                                            <div className="flex justify-between items-center">
+                                                <span><span className="font-bold text-gray-400 mr-2">{idx + 1}.</span> {item.text}</span>
+                                                {isPaired && (
+                                                    <span className={`w-6 h-6 rounded-full flex items-center justify-center text-white text-xs font-bold ${colorClass}`}>
+                                                        {pairIdx}
+                                                    </span>
+                                                )}
+                                            </div>
+                                            {isPaired && step !== 'result' && (
+                                                <div onClick={(e) => handleUnlink(item.id, e)} className="absolute -top-2 -right-2 bg-red-100 text-red-500 rounded-full w-6 h-6 flex items-center justify-center hover:bg-red-500 hover:text-white border border-red-200 z-10">✕</div>
+                                            )}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+
+                            {/* Cột phải */}
+                            <div className="flex-1 flex flex-col gap-3">
+                                {rightItems.map(item => {
+                                    // Kiểm tra xem mục bên phải này đã được nối với mục trái nào chưa
+                                    const pairedLeftId = Object.keys(ans).find(key => ans[key] === item.id);
+                                    const pairIdx = pairedLeftId ? getPairIndex(pairedLeftId) : 0;
+                                    const colorClass = pairedLeftId ? colors[pairIdx % colors.length] : '';
+
+                                    return (
+                                        <button 
+                                            key={item.id}
+                                            onClick={() => handleRightClick(item.id)}
+                                            className={`p-4 rounded-xl border-2 text-left transition-all shadow-sm
+                                                ${selectedLeft && !pairedLeftId ? 'border-pink-300 bg-pink-50/30 hover:bg-pink-100 border-dashed cursor-pointer' : 
+                                                  pairedLeftId ? `border-gray-200 bg-white` : 'border-gray-200 bg-gray-50/50 cursor-default'}`}
+                                        >
+                                            <div className="flex items-center gap-3">
+                                                {pairedLeftId ? (
+                                                     <span className={`w-6 h-6 rounded-full flex-shrink-0 flex items-center justify-center text-white text-xs font-bold ${colorClass}`}>
+                                                        {pairIdx}
+                                                    </span>
+                                                ) : (
+                                                    <span className="w-6 h-6 rounded-full flex-shrink-0 border-2 border-gray-300 border-dashed"></span>
+                                                )}
+                                                <span className="text-gray-700">{item.text}</span>
+                                            </div>
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                    </div>
+                );
+            };
+
+            // 3. Component Trắc nghiệm
+            const MultipleChoice = ({ qId, options }) => {
+                const ans = answers[qId];
+                return (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        {options.map((opt, idx) => {
+                            const letter = String.fromCharCode(65 + idx); // A, B, C, D
+                            const isSelected = ans === letter;
+                            return (
+                                <button
+                                    key={letter}
+                                    onClick={() => step !== 'result' && updateAnswer(qId, letter)}
+                                    className={`p-4 rounded-xl border-2 text-left flex items-center gap-4 transition-all
+                                        ${isSelected 
+                                            ? 'border-blue-500 bg-blue-50 ring-1 ring-blue-500' 
+                                            : 'border-gray-200 bg-white hover:border-blue-300 hover:bg-gray-50'}
+                                        ${step === 'result' ? 'cursor-default' : 'cursor-pointer'}`}
+                                >
+                                    <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm
+                                        ${isSelected ? 'bg-blue-500 text-white' : 'bg-gray-100 text-gray-600'}`}>
+                                        {letter}
+                                    </div>
+                                    <span className={isSelected ? 'font-medium text-blue-900' : 'text-gray-700'}>{opt}</span>
+                                </button>
+                            );
+                        })}
+                    </div>
+                );
+            };
+
+            // 4. Component Đúng Sai
+            const TrueFalse = ({ qId, statements }) => {
+                const ans = answers[qId] || {};
+                return (
+                    <div className="space-y-3">
+                        {statements.map((stmt, idx) => (
+                            <div key={idx} className="flex flex-col sm:flex-row sm:items-center justify-between p-4 bg-white border border-gray-200 rounded-xl hover:border-blue-200 transition-colors">
+                                <span className="mb-3 sm:mb-0 text-gray-700 font-medium pr-4">{stmt}</span>
+                                <div className="flex gap-2 flex-shrink-0">
+                                    <button 
+                                        onClick={() => step !== 'result' && updateAnswer(qId, { ...ans, [idx]: true })}
+                                        className={`px-4 py-2 rounded-lg font-bold border transition-all ${ans[idx] === true ? 'bg-green-500 text-white border-green-600' : 'bg-gray-100 text-gray-500 border-gray-200 hover:bg-green-100 hover:text-green-600'}`}
+                                    >
+                                        ĐÚNG
+                                    </button>
+                                    <button 
+                                        onClick={() => step !== 'result' && updateAnswer(qId, { ...ans, [idx]: false })}
+                                        className={`px-4 py-2 rounded-lg font-bold border transition-all ${ans[idx] === false ? 'bg-red-500 text-white border-red-600' : 'bg-gray-100 text-gray-500 border-gray-200 hover:bg-red-100 hover:text-red-600'}`}
+                                    >
+                                        SAI
+                                    </button>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                );
+            };
+
+            // --- SCREENS ---
+
+            if (step === 'start') {
+                return (
+                    <div className="min-h-screen flex items-center justify-center p-4">
+                        <div className="glass-panel p-8 max-w-md w-full animate-pop">
+                            <div className="text-center mb-8">
+                                <div className="w-20 h-20 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                                    <span className="text-4xl">🌱</span>
+                                </div>
+                                <h1 className="text-2xl font-bold color-dark-blue mb-2">Sinh Sản Ở Sinh Vật</h1>
+                                <p className="text-gray-500 text-sm">Khoa học tự nhiên 7 • 20-25 phút</p>
+                            </div>
+                            
+                            <form onSubmit={startQuiz} className="space-y-4">
+                                <div>
+                                    <label className="block text-sm font-bold text-gray-700 mb-1">HỌ VÀ TÊN <span className="text-red-500">*</span></label>
+                                    <input 
+                                        type="text" 
+                                        required
+                                        className="w-full p-3 rounded-xl border-2 border-gray-200 focus:border-blue-500 focus:outline-none transition-colors"
+                                        placeholder="Nhập họ và tên của bạn..."
+                                        value={student.name}
+                                        onChange={(e) => setStudent({...student, name: e.target.value})}
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-bold text-gray-700 mb-1">LỚP <span className="text-red-500">*</span></label>
+                                    <input 
+                                        type="text" 
+                                        required
+                                        className="w-full p-3 rounded-xl border-2 border-gray-200 focus:border-blue-500 focus:outline-none transition-colors"
+                                        placeholder="Ví dụ: 7A1"
+                                        value={student.className}
+                                        onChange={(e) => setStudent({...student, className: e.target.value})}
+                                    />
+                                </div>
+                                
+                                <div className="bg-yellow-50 border border-yellow-200 rounded-xl p-4 my-6 text-sm text-yellow-800">
+                                    <strong>📋 Hướng dẫn:</strong> Hoàn thành đầy đủ 10 câu hỏi. Đọc kĩ yêu cầu từng câu trước khi trả lời.
+                                </div>
+
+                                <button 
+                                    type="submit"
+                                    className="w-full bg-dark-pink text-white font-bold py-4 rounded-xl hover:bg-pink-700 transition-colors shadow-lg hover:shadow-xl transform hover:-translate-y-1"
+                                >
+                                    BẮT ĐẦU LÀM BÀI
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                );
+            }
+
+            if (step === 'result') {
+                let remark = "Xem lại bài nhé";
+                let remarkColor = "text-red-500";
+                if (totalScore >= 9) { remark = "Xuất sắc!"; remarkColor = "text-green-500"; }
+                else if (totalScore >= 7) { remark = "Tốt!"; remarkColor = "text-blue-500"; }
+                else if (totalScore >= 5) { remark = "Cần luyện thêm"; remarkColor = "text-yellow-600"; }
+
+                const fullyCorrect = Object.values(scores).filter(s => s === 1).length;
+
+                return (
+                    <div className="min-h-screen p-4 py-8">
+                        <div className="max-w-3xl mx-auto">
+                            <div className="glass-panel p-8 text-center animate-pop relative overflow-hidden mb-8">
+                                {/* Decor */}
+                                <div className="absolute top-0 left-0 w-full h-4 bg-gradient-to-r from-blue-400 via-pink-400 to-yellow-400"></div>
+                                
+                                <h2 className="text-2xl font-bold text-gray-800 mb-2 mt-4">KẾT QUẢ LÀM BÀI</h2>
+                                <div className="text-lg text-gray-600 mb-6">
+                                    Học sinh: <span className="font-bold color-dark-blue">{student.name}</span> - Lớp: <span className="font-bold color-dark-blue">{student.className}</span>
+                                </div>
+
+                                <div className="inline-block relative">
+                                    <svg className="w-40 h-40" viewBox="0 0 36 36">
+                                        <path
+                                            className="text-gray-200"
+                                            strokeDasharray="100, 100"
+                                            d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                                            stroke="currentColor" strokeWidth="3" fill="none"
+                                        />
+                                        <path
+                                            className="text-pink-500"
+                                            strokeDasharray={`${totalScore * 10}, 100`}
+                                            d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                                            stroke="currentColor" strokeWidth="3" fill="none"
+                                            strokeLinecap="round"
+                                        />
+                                    </svg>
+                                    <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 text-center">
+                                        <span className="text-4xl font-black color-dark-pink">{totalScore}</span>
+                                        <span className="text-xl text-gray-500">/10</span>
+                                    </div>
+                                </div>
+
+                                <div className={`text-3xl font-black mt-6 uppercase ${remarkColor}`}>
+                                    {remark}
+                                </div>
+                                <div className="mt-4 text-gray-600 font-medium bg-gray-50 inline-block px-4 py-2 rounded-full border border-gray-200">
+                                    Số câu đúng hoàn toàn: <span className="text-green-600 font-bold">{fullyCorrect} / 10</span>
+                                </div>
+                            </div>
+                            
+                            <div className="text-center mb-6">
+                                <h3 className="text-xl font-bold color-dark-blue">CHI TIẾT ĐÁP ÁN</h3>
+                                <p className="text-gray-500 text-sm">Câu có viền màu xanh là đúng hoàn toàn.</p>
+                            </div>
+
+                            {/* Render lại form quiz nhưng ở chế độ xem lại */}
+                            <QuizContent 
+                                answers={answers} 
+                                step={step} 
+                                scores={scores}
+                                components={{TapAndDrop, Matching, MultipleChoice, TrueFalse}}
+                            />
+
+                            <div className="text-center mt-12 mb-8">
+                                <button 
+                                    onClick={() => window.location.reload()}
+                                    className="bg-blue-900 text-white font-bold py-3 px-8 rounded-xl hover:bg-blue-800 transition-colors shadow-lg"
+                                >
+                                    LÀM LẠI BÀI
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                );
+            }
+
+            // Màn hình làm bài (Tách riêng để tái sử dụng lúc xem lại)
+            return (
+                <div className="min-h-screen p-4 py-8">
+                    <div className="max-w-4xl mx-auto">
+                        {/* Header Panel */}
+                        <div className="glass-panel p-4 md:p-6 mb-8 flex flex-col md:flex-row justify-between items-center sticky top-4 z-50 shadow-md">
+                            <div className="flex items-center gap-4 mb-4 md:mb-0">
+                                <div className="w-12 h-12 bg-pink-100 rounded-full flex items-center justify-center text-2xl">📝</div>
+                                <div>
+                                    <h2 className="font-bold color-dark-blue">{student.name}</h2>
+                                    <p className="text-sm text-gray-500">Lớp: {student.className}</p>
+                                </div>
+                            </div>
+                            <button 
+                                onClick={calculateScores}
+                                disabled={isSubmitting}
+                                className={`text-white font-bold py-3 px-8 rounded-xl transition-colors shadow-md w-full md:w-auto ${isSubmitting ? 'bg-gray-400 cursor-wait' : 'bg-dark-pink hover:bg-pink-700'}`}
+                            >
+                                {isSubmitting ? 'ĐANG CHẤM...' : 'CHẤM ĐIỂM'}
+                            </button>
+                        </div>
+
+                        <QuizContent 
+                            answers={answers} 
+                            updateAnswer={updateAnswer} 
+                            step={step} 
+                            scores={scores}
+                            components={{TapAndDrop, Matching, MultipleChoice, TrueFalse}}
+                        />
+
+                        {step === 'quiz' && (
+                            <div className="text-center mt-12 mb-8">
+                                <button 
+                                    onClick={calculateScores}
+                                    disabled={isSubmitting}
+                                    className={`text-white font-bold text-lg py-4 px-12 rounded-xl transition-colors shadow-xl transform ${isSubmitting ? 'bg-gray-400 cursor-wait' : 'bg-dark-pink hover:bg-pink-700 hover:-translate-y-1'}`}
+                                >
+                                    {isSubmitting ? 'ĐANG NỘP BÀI...' : 'NỘP BÀI & CHẤM ĐIỂM'}
+                                </button>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            );
+        };
+
+        // --- NỘI DUNG CÁC CÂU HỎI (Dùng chung cho lúc làm và lúc xem kết quả) ---
+        const QuizContent = ({ answers, updateAnswer, step, scores, components }) => {
+            const isSub = step === 'result';
+            const { TapAndDrop, Matching, MultipleChoice, TrueFalse } = components;
+
+            return (
+                <div className="space-y-8">
+                    <QuestionWrapper number={1} title="Phân loại yếu tố ảnh hưởng đến sinh sản" typeLabel="Kéo - Thả" isSubmitted={isSub} score={scores.q1}>
+                        <TapAndDrop 
+                            qId="q1" 
+                            items={['Nhiệt độ', 'Ánh sáng', 'Hormone', 'Nước', 'Đặc điểm loài']}
+                            zones={[{id: 'env', title: 'Yếu tố môi trường'}, {id: 'in', title: 'Yếu tố bên trong'}]}
+                        />
+                        {isSub && scores.q1 !== 1 && (
+                            <div className="mt-4 p-3 bg-green-50 text-green-800 text-sm rounded-lg border border-green-200">
+                                <strong>Đáp án đúng:</strong><br/>- Môi trường: Nhiệt độ, Ánh sáng, Nước.<br/>- Bên trong: Hormone, Đặc điểm loài.
+                            </div>
+                        )}
+                    </QuestionWrapper>
+
+                    <QuestionWrapper number={2} title="Nối yếu tố với ví dụ minh họa tương ứng" typeLabel="Nối" isSubmitted={isSub} score={scores.q2}>
+                        <Matching 
+                            qId="q2"
+                            leftItems={[{id: 'L1', text: 'Nhiệt độ'}, {id: 'L2', text: 'Ánh sáng'}, {id: 'L3', text: 'Nước – độ ẩm'}, {id: 'L4', text: 'Chất dinh dưỡng'}]}
+                            rightItems={[{id: 'R1', text: 'A. Thanh long ra hoa khi thắp đèn ban đêm'}, {id: 'R2', text: 'B. Hạt nảy mầm tốt khi đủ ẩm'}, {id: 'R3', text: 'C. Cây ra hoa, kết quả tốt khi đủ chất'}, {id: 'R4', text: 'D. Trứng phát triển tốt ở nhiệt độ thích hợp'}]}
+                        />
+                        {isSub && scores.q2 !== 1 && (
+                            <div className="mt-4 p-3 bg-green-50 text-green-800 text-sm rounded-lg border border-green-200">
+                                <strong>Đáp án đúng:</strong> 1-D; 2-A; 3-B; 4-C
+                            </div>
+                        )}
+                    </QuestionWrapper>
+
+                    <QuestionWrapper number={3} title="Hormone có vai trò gì trong sinh sản ở sinh vật?" typeLabel="Trắc nghiệm" isSubmitted={isSub} score={scores.q3}>
+                        <MultipleChoice 
+                            qId="q3"
+                            options={['Chỉ ảnh hưởng sinh trưởng', 'Điều hòa sinh sản', 'Không ảnh hưởng', 'Chỉ có ở động vật']}
+                        />
+                        {isSub && scores.q3 !== 1 && <div className="mt-3 text-green-600 font-bold text-sm">Đáp án đúng: B</div>}
+                    </QuestionWrapper>
+
+                    <QuestionWrapper number={4} title="Yếu tố nào giúp thanh long ra hoa trái vụ khi người nông dân thắp đèn vào ban đêm?" typeLabel="Trắc nghiệm" isSubmitted={isSub} score={scores.q4}>
+                        <MultipleChoice 
+                            qId="q4"
+                            options={['Nước', 'Ánh sáng', 'Nhiệt độ', 'Đất']}
+                        />
+                        {isSub && scores.q4 !== 1 && <div className="mt-3 text-green-600 font-bold text-sm">Đáp án đúng: B</div>}
+                    </QuestionWrapper>
+
+                    <QuestionWrapper number={5} title="Xác định tính Đúng / Sai của các phát biểu sau:" typeLabel="Đúng / Sai" isSubmitted={isSub} score={scores.q5}>
+                        <TrueFalse 
+                            qId="q5"
+                            statements={['Hormone có vai trò điều hòa sinh sản ở sinh vật.', 'Thiếu chất dinh dưỡng không ảnh hưởng đến sinh sản.', 'Ánh sáng ảnh hưởng đến sự ra hoa của nhiều loài cây.', 'Nhiệt độ không ảnh hưởng đến sinh sản ở động vật.']}
+                        />
+                        {isSub && scores.q5 !== 1 && (
+                            <div className="mt-4 p-3 bg-green-50 text-green-800 text-sm rounded-lg border border-green-200">
+                                <strong>Đáp án đúng:</strong> Đ - S - Đ - S
+                            </div>
+                        )}
+                    </QuestionWrapper>
+
+                    <QuestionWrapper number={6} title="Phân loại vai trò của Hormone" typeLabel="Kéo - Thả" isSubmitted={isSub} score={scores.q6}>
+                        <TapAndDrop 
+                            qId="q6" 
+                            items={['Hormone thực vật', 'Hormone sinh dục động vật']}
+                            zones={[{id: 'plant', title: 'Điều hòa ra hoa, kết quả'}, {id: 'animal', title: 'Điều hòa hình thành trứng và tinh trùng'}]}
+                        />
+                         {isSub && scores.q6 !== 1 && (
+                            <div className="mt-4 p-3 bg-green-50 text-green-800 text-sm rounded-lg border border-green-200">
+                                <strong>Đáp án đúng:</strong><br/>- Hormone thực vật → ra hoa, kết quả.<br/>- Hormone sinh dục động vật → hình thành trứng, tinh trùng.
+                            </div>
+                        )}
+                    </QuestionWrapper>
+
+                    <QuestionWrapper number={7} title="Nối biện pháp kĩ thuật với mục đích ứng dụng trong trồng trọt" typeLabel="Nối" isSubmitted={isSub} score={scores.q7}>
+                        <Matching 
+                            qId="q7"
+                            leftItems={[{id: 'L1', text: 'Thắp đèn ban đêm'}, {id: 'L2', text: 'Cung cấp đủ nước'}, {id: 'L3', text: 'Bón phân hợp lí'}, {id: 'L4', text: 'Bảo đảm nhiệt độ thích hợp'}]}
+                            rightItems={[{id: 'R1', text: 'A. Kích thích ra hoa trái vụ'}, {id: 'R2', text: 'B. Tránh khô héo, giúp nảy mầm'}, {id: 'R3', text: 'C. Cây sinh trưởng tốt, hoa quả đạt chất lượng'}, {id: 'R4', text: 'D. Bảo đảm quá trình sinh sản diễn ra bình thường'}]}
+                        />
+                        {isSub && scores.q7 !== 1 && (
+                            <div className="mt-4 p-3 bg-green-50 text-green-800 text-sm rounded-lg border border-green-200">
+                                <strong>Đáp án đúng:</strong> 1-A; 2-B; 3-C; 4-D
+                            </div>
+                        )}
+                    </QuestionWrapper>
+
+                    <QuestionWrapper number={8} title="Ứng dụng điện thoại thông minh nhắc lịch tưới nước tự động giúp ích gì cho trồng trọt?" typeLabel="Trắc nghiệm" isSubmitted={isSub} score={scores.q8}>
+                        <MultipleChoice 
+                            qId="q8"
+                            options={['Giúp cây phát triển tốt, cung cấp nước kịp thời', 'Thay thế hoàn toàn con người trong mọi khâu', 'Không cần phải chăm sóc cây nữa', 'Chỉ mang tính chất giải trí']}
+                        />
+                        {isSub && scores.q8 !== 1 && <div className="mt-3 text-green-600 font-bold text-sm">Đáp án đúng: A</div>}
+                    </QuestionWrapper>
+
+                    <QuestionWrapper number={9} title="Xác định tính Đúng / Sai về ứng dụng công nghệ số trong nông nghiệp:" typeLabel="Đúng / Sai" isSubmitted={isSub} score={scores.q9}>
+                        <TrueFalse 
+                            qId="q9"
+                            statements={['Trí tuệ nhân tạo (AI) có thể giúp dự đoán thời tiết để lên kế hoạch gieo hạt.', 'AI không thể được ứng dụng trong nông nghiệp.', 'Cảm biến có thể tự động đo độ ẩm đất và kích hoạt hệ thống tưới.', 'Con người không thể tổng hợp nhân tạo được các loại hormone sinh sản.']}
+                        />
+                        {isSub && scores.q9 !== 1 && (
+                            <div className="mt-4 p-3 bg-green-50 text-green-800 text-sm rounded-lg border border-green-200">
+                                <strong>Đáp án đúng:</strong> Đ - S - Đ - S
+                            </div>
+                        )}
+                    </QuestionWrapper>
+
+                    <QuestionWrapper number={10} title="Xử lý tình huống" typeLabel="Tự luận ngắn" isSubmitted={isSub} score={scores.q10} maxScore={1}>
+                        <div className="mb-4 text-gray-700">
+                            <strong>Tình huống:</strong> Gia đình bạn trồng một chậu cây cảnh ở ban công nhưng cây sinh trưởng kém và rất ít ra hoa.
+                            <br/><strong>Yêu cầu:</strong> Dựa vào kiến thức đã học, em hãy đề xuất 2–3 cách để cải thiện tình trạng trên.
+                        </div>
+                        <textarea
+                            disabled={isSub}
+                            className={`w-full p-4 rounded-xl border-2 focus:outline-none transition-colors resize-none h-32
+                                ${isSub ? 'bg-gray-50 text-gray-600 border-gray-200' : 'bg-white border-gray-300 focus:border-blue-500'}`}
+                            placeholder="Nhập câu trả lời của em vào đây..."
+                            value={answers.q10}
+                            onChange={(e) => updateAnswer('q10', e.target.value)}
+                        />
+                        {isSub && (
+                            <div className="mt-4 p-3 bg-blue-50 text-blue-800 text-sm rounded-lg border border-blue-200">
+                                <strong>Gợi ý đáp án (từ khóa):</strong> Cần đảm bảo các yếu tố như: <em>tăng cường ánh sáng, tưới nước đủ ẩm, bón phân bổ sung dinh dưỡng, hoặc điều chỉnh nhiệt độ.</em><br/>
+                                <span className="text-gray-500 mt-1 block">Hệ thống chấm tự động dựa trên từ khóa. Em có thể nhờ giáo viên xem lại nếu thấy chưa thỏa đáng.</span>
+                            </div>
+                        )}
+                    </QuestionWrapper>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
